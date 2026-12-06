@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PICO 眼动追踪自测</title>
 <style>
-/* 注意：测试区曾加 role=button / tabindex / cursor 时 PICO 不显示注视点，去掉后待验证
+/* 注意：PICO 似乎只在 canvas 上显示系统注视点，且不显示在 position:fixed 元素上；测试区因此用 canvas 绘制
    VOICE: 安静、精确的头显调试台，给戴着头显的人看，字大、目标大
    IDEA: 验光室的视标板——先看注视点，再一项项测，最后出一张"验光单"
    PICTURE: 实时流量图作为注视点观察区；测试场是一块带网格的视标板
@@ -77,18 +77,14 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px}
 .bar .info{font-size:16px}.bar .info b{color:var(--cy);font-variant-numeric:tabular-nums}
 .field{position:relative;aspect-ratio:16/10;max-height:68vh;width:100%;margin:0 auto;border-radius:14px;border:1px solid var(--line);overflow:hidden;
-  background:#05060a linear-gradient(var(--line) 1px,transparent 1px) 0 0/10% 10%,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/10% 10%;touch-action:manipulation}
-.tgt{position:absolute;border-radius:50%;border:2px solid var(--am);transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 6px rgba(255,181,71,.08)}
-.tgt::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--am)}
-.mark{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;pointer-events:none;animation:fade .9s forwards}
-@keyframes fade{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(2.2)}}
+  background:#05060a;touch-action:manipulation}
+#fc{position:absolute;inset:0;width:100%;height:100%;display:block}
 .overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px;background:rgba(5,6,10,.82)}
 .overlay h3{margin:0;font-size:26px}
 .overlay p{max-width:30em;color:var(--mute);margin:0}
 .rate{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .rate button{min-width:120px;flex-direction:column;line-height:1.25;padding:8px 14px}
 .rate small{display:block;color:var(--mute);font-size:13px}
-.count{font-size:56px;font-weight:700;color:var(--cy);font-variant-numeric:tabular-nums}
 </style>
 <section class="wrap test">
   <div class="card">
@@ -99,6 +95,7 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
       <button id="restart" hidden>重新开始</button>
     </div>
     <div class="field idle" id="field">
+      <canvas id="fc"></canvas>
       <div class="overlay" id="overlay">
         <h3>约 1 分钟</h3>
         <p>九点精度 9 次 · 目标尺寸 18 次 · 注视稳定 6 秒。头部尽量保持不动，只用眼睛找目标。</p>
@@ -147,7 +144,7 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
 </section>
 
 <footer class="wrap small mute" style="padding:28px max(4vw,16px) 40px">
-  给开发者：PICO 浏览器不会在 <code>position: fixed</code> 的元素上显示系统注视点，本页所有内容都放在普通布局里。
+  给开发者：PICO 浏览器不会在 <code>position: fixed</code> 的元素上显示系统注视点，另外它似乎只在 <code>&lt;canvas&gt;</code> 上显示注视点，所以本页的图表和测试区都用 canvas 绘制、放在普通布局里。
 </footer>
 
 <script src="echarts.min.js"></script>
@@ -192,22 +189,38 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const SIZES = [72, 48, 32, 24, 16, 12];
-  let st = null, tgtEl = null;
+  let st = null, tgt = null, marks = [], countTxt = '', raf = 0;
+  /* 测试区全部画在 canvas 上：PICO 只在 canvas 上显示系统注视点 */
+  const fc = $('fc'), ctx = fc.getContext('2d');
+  const draw = () => {
+    const W = fc.clientWidth, H = fc.clientHeight, now = performance.now();
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#232736'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 1; i < 10; i++) { const x = Math.round(W * i / 10) + 0.5, y = Math.round(H * i / 10) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+    if (tgt) {
+      const x = tgt.x * W, y = tgt.y * H, r = tgt.size / 2;
+      ctx.beginPath(); ctx.arc(x, y, r + 6, 0, 7); ctx.fillStyle = 'rgba(255,181,71,.08)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, r - 1, 0, 7); ctx.strokeStyle = '#ffb547'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fillStyle = '#ffb547'; ctx.fill();
+    }
+    marks = marks.filter(m => now - m.t < 900);
+    for (const m of marks) { const k = (now - m.t) / 900; ctx.globalAlpha = 1 - k;
+      ctx.beginPath(); ctx.arc(m.x, m.y, 6 * (1 + 1.2 * k), 0, 7); ctx.fillStyle = m.ok ? '#4fe39a' : '#ff6b6b'; ctx.fill(); }
+    ctx.globalAlpha = 1;
+    if (countTxt) { ctx.fillStyle = '#4fd1e8'; ctx.font = '700 56px -apple-system,"PingFang SC",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(countTxt, W / 2, H * 0.22); }
+    raf = marks.length ? requestAnimationFrame(draw) : 0;
+  };
+  const redraw = () => { if (!raf) draw(); };
+  const sizeCanvas = () => { const d = window.devicePixelRatio || 1; fc.width = Math.round(fc.clientWidth * d); fc.height = Math.round(fc.clientHeight * d); ctx.setTransform(d, 0, 0, d, 0, 0); cancelAnimationFrame(raf); raf = 0; draw(); };
+  const roField = new ResizeObserver(sizeCanvas); roField.observe(field);
 
   const setStep = n => { [...steps].forEach((s, i) => { s.className = i < n ? 'done' : i === n ? 'on' : ''; }); };
   const showOverlay = html => { overlay.innerHTML = html; overlay.hidden = false; field.classList.add('idle'); };
   const hideOverlay = () => { overlay.hidden = true; field.classList.remove('idle'); };
-  const clearTgt = () => { if (tgtEl) { tgtEl.remove(); tgtEl = null; } };
-  const placeTgt = (x, y, size) => {
-    clearTgt(); tgtEl = document.createElement('div'); tgtEl.className = 'tgt';
-    tgtEl.style.cssText = `left:${x*100}%;top:${y*100}%;width:${size}px;height:${size}px`;
-    field.appendChild(tgtEl); st.shownAt = performance.now();
-  };
-  const markAt = (px, py, ok) => {
-    const m = document.createElement('div'); m.className = 'mark';
-    m.style.cssText = `left:${px}px;top:${py}px;background:${ok ? 'var(--ok)' : 'var(--bad)'}`;
-    field.appendChild(m); setTimeout(() => m.remove(), 950);
-  };
+  const clearTgt = () => { tgt = null; field.dataset.t = ''; redraw(); };
+  const placeTgt = (x, y, size) => { tgt = { x, y, size }; field.dataset.t = x + ',' + y; st.shownAt = performance.now(); redraw(); };
+  const markAt = (px, py, ok) => { marks.push({ x: px, y: py, ok, t: performance.now() }); redraw(); };
 
   const begin = () => {
     $('result').hidden = true; $('restart').hidden = false;
@@ -239,9 +252,8 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
   const stabRun = () => {
     hideOverlay(); field.classList.add('idle'); st.phase = 'stabRun';
     placeTgt(0.5, 0.5, 20);
-    let n = 6; const c = document.createElement('div'); c.className = 'count'; c.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none';
-    c.textContent = n; field.appendChild(c);
-    const iv = setInterval(() => { n--; c.textContent = n; if (n <= 0) { clearInterval(iv); c.remove(); stabAsk(); } }, 1000);
+    let n = 6; countTxt = String(n); redraw();
+    const iv = setInterval(() => { n--; countTxt = String(n); redraw(); if (n <= 0) { clearInterval(iv); countTxt = ''; stabAsk(); } }, 1000);
   };
   const RATES = [[1, '漂走或乱跳'], [2, '明显抖动'], [3, '轻微抖动'], [4, '基本稳定'], [5, '稳稳停住']];
   const stabAsk = () => {
@@ -257,7 +269,7 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
       if (b.dataset.r) { st.stab = +b.dataset.r; setStep(3); return finish(); }
       return;
     }
-    if (!st || !tgtEl || (st.phase !== 'acc' && st.phase !== 'size')) return;
+    if (!st || !tgt || (st.phase !== 'acc' && st.phase !== 'size')) return;
     const r = field.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
     const tx = st.cur.x * r.width, ty = st.cur.y * r.height;

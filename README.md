@@ -21,6 +21,8 @@
 
 另外，ECharts 初始化时会给容器写入行内样式 `position: relative`，会覆盖容器自身 CSS 里的 `fixed` / `absolute`。需要定位时请定位外层容器，图表容器只设 `width/height: 100%`。
 
+另一个观察（尚在验证）：注视点似乎只出现在 `<canvas>` 上。普通 div 拼出来的区域（即使不是按钮）也看不到注视点，所以本页的测试区改为 canvas 绘制。
+
 本页所有元素都不使用 `position: fixed` 或 `sticky`。
 
 图表库：Apache ECharts 5.5.0（Apache-2.0）。
