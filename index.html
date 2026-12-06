@@ -3,121 +3,350 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>流量统计图表</title>
+<title>PICO 眼动追踪自测</title>
 <style>
-/* VOICE: 安静的网络监控屏
-   IDEA: 路由器首页那张实时流量面积图，放大到全屏
-   PICTURE: 两条平滑面积曲线（上传紫、下载青），从右侧持续流入
-   COLOUR and TYPE: 纯黑底，紫 #5b4ee6 / 青 #5ec8e6，系统无衬线
-   LAYOUT: 图表铺满视口，图例居中，实时速率在右上角 */
-html,body{margin:0;height:100%;background:#000;color:#e6e6e6;overflow:hidden;position:relative;
-  font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-#chart{width:100%;height:100%}
-.hud{position:absolute;top:clamp(14px,3vh,28px);left:clamp(16px,3vw,36px);right:clamp(16px,3vw,36px);
-  display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
-.title{font-size:15px;font-weight:600;letter-spacing:.02em}
-.legend{display:flex;gap:22px;font-size:14px}
-.legend span{display:inline-flex;align-items:center;gap:8px}
-.dot{width:11px;height:11px;border-radius:50%}
-.rate{text-align:right;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.rate b{font-weight:500;color:#fff}
-.note{position:absolute;left:clamp(16px,3vw,36px);bottom:12px;font-size:12px;color:#666;z-index:2}
-@media(max-width:600px){.legend{display:none}}
+/* VOICE: 安静、精确的头显调试台，给戴着头显的人看，字大、目标大
+   IDEA: 验光室的视标板——先看注视点，再一项项测，最后出一张"验光单"
+   PICTURE: 实时流量图作为注视点观察区；测试场是一块带网格的视标板
+   COLOUR and TYPE: 深黑底 #07080c，青 #4fd1e8 主色，紫 #6a5cff 辅色，琥珀 #ffb547 只用于目标；系统无衬线
+   LAYOUT: 单列居中，最宽 1100px；全页不使用 position:fixed/sticky（PICO 不在固定定位元素上显示注视点） */
+:root{color-scheme:dark;--bg:#07080c;--card:#10121a;--line:#232736;--ink:#e9ecf3;--mute:#8d93a5;--cy:#4fd1e8;--pu:#6a5cff;--am:#ffb547;--ok:#4fe39a;--bad:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+h1,h2{line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:28px}
+p{margin:.4em 0}.mute{color:var(--mute)}.small{font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.5vw,28px)}
+button{min-height:52px;padding:0 22px;border-radius:14px;border:1px solid var(--line);background:#1a1d29;color:var(--ink);font:inherit;cursor:pointer}
+button.primary{background:var(--cy);border-color:var(--cy);color:#04141a;font-weight:600}
+button:focus-visible,.field:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="hud">
-  <div class="title">流量统计</div>
-  <div class="legend">
-    <span>上传 <i class="dot" style="background:#5b4ee6"></i></span>
-    <span>下载 <i class="dot" style="background:#5ec8e6"></i></span>
+
+<style>
+.head{padding-top:clamp(28px,5vw,56px);padding-bottom:20px}
+.head p{max-width:46em;font-size:18px}
+</style>
+<header class="wrap head">
+  <h1>PICO 眼动追踪自测</h1>
+  <p class="mute">先看下面的图表，确认系统注视点出现；再做三项小测试，得到一个 0–100 的综合分。全程用「看 + 捏合」操作即可。</p>
+</header>
+
+<style>
+.watch{display:grid;gap:14px}
+.chartbox{position:relative;height:clamp(300px,48vh,520px);border-radius:14px;overflow:hidden;background:#000}
+#chart{width:100%;height:100%}
+.hud{position:absolute;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;font-size:14px}
+.hud b{color:#fff;font-weight:500;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:18px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:6px}
+.check{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.check div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+.check b{display:block;font-size:16px;margin-bottom:2px}
+</style>
+<section class="wrap watch">
+  <div class="card">
+    <h2>第一步：看注视点</h2>
+    <p class="mute">把视线移到图表上的任意位置，停一下。</p>
+    <div class="chartbox" style="margin-top:14px">
+      <div id="chart"></div>
+      <div class="hud">
+        <span>流量统计 <span class="mute">· 演示数据，随机生成</span></span>
+        <span class="legend"><span>上传<i style="background:var(--pu)"></i></span><span>下载<i style="background:var(--cy)"></i></span></span>
+        <span>上传 <b id="up">--</b>　下载 <b id="down">--</b></span>
+      </div>
+    </div>
+    <div class="check" style="margin-top:14px">
+      <div><b>看到注视点，跟手</b>眼动追踪正常，可以开始测试。</div>
+      <div><b>看到了，但总偏向一边</b>多半需要重新校准，先测一下偏多少。</div>
+      <div><b>完全看不到</b>确认系统已开启眼动追踪，并完成过校准。</div>
+    </div>
   </div>
-  <div class="rate">上传: <b id="up">--</b><br>下载: <b id="down">--</b></div>
-</div>
-<div id="chart"></div>
-<div class="note">演示数据，随机生成</div>
+</section>
+
+<style>
+.test{margin-top:22px}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.steps span{padding:6px 14px;border-radius:999px;border:1px solid var(--line);font-size:14px;color:var(--mute)}
+.steps span.on{border-color:var(--cy);color:var(--cy)}
+.steps span.done{color:var(--ok);border-color:#2a5a44}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px}
+.bar .info{font-size:16px}.bar .info b{color:var(--cy);font-variant-numeric:tabular-nums}
+.field{position:relative;aspect-ratio:16/10;max-height:68vh;width:100%;margin:0 auto;border-radius:14px;border:1px solid var(--line);cursor:crosshair;overflow:hidden;
+  background:#05060a linear-gradient(var(--line) 1px,transparent 1px) 0 0/10% 10%,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/10% 10%;touch-action:manipulation}
+.field.idle{cursor:default}
+.tgt{position:absolute;border-radius:50%;border:2px solid var(--am);transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 6px rgba(255,181,71,.08)}
+.tgt::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--am)}
+.mark{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;pointer-events:none;animation:fade .9s forwards}
+@keyframes fade{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(2.2)}}
+.overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px;background:rgba(5,6,10,.82)}
+.overlay h3{margin:0;font-size:26px}
+.overlay p{max-width:30em;color:var(--mute);margin:0}
+.rate{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.rate button{min-width:120px;flex-direction:column;line-height:1.25;padding:8px 14px}
+.rate small{display:block;color:var(--mute);font-size:13px}
+.count{font-size:56px;font-weight:700;color:var(--cy);font-variant-numeric:tabular-nums}
+</style>
+<section class="wrap test">
+  <div class="card">
+    <h2>第二步：三项小测试</h2>
+    <div class="steps" id="steps"><span>1 九点精度</span><span>2 目标尺寸</span><span>3 注视稳定</span><span>结果</span></div>
+    <div class="bar">
+      <div class="info" id="info">准备好后点「开始测试」。每个目标只捏合一次，看着中心那个小点再捏。</div>
+      <button id="restart" hidden>重新开始</button>
+    </div>
+    <div class="field idle" id="field" role="button" tabindex="0" aria-label="测试区域：看着目标中心捏合">
+      <div class="overlay" id="overlay">
+        <h3>约 1 分钟</h3>
+        <p>九点精度 9 次 · 目标尺寸 18 次 · 注视稳定 6 秒。头部尽量保持不动，只用眼睛找目标。</p>
+        <button class="primary" id="start">开始测试</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.res{margin:22px auto 0}
+.score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,4vw,40px);align-items:center}
+.big{font-size:clamp(72px,12vw,120px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.grade{font-size:26px;font-weight:600}
+.rows{display:grid;gap:10px;margin-top:6px}
+.row{display:grid;grid-template-columns:7em minmax(0,1fr) 3.2em;gap:12px;align-items:center;font-size:15px}
+.track{height:12px;border-radius:6px;background:#1c2030;overflow:hidden}
+.track i{display:block;height:100%;border-radius:6px;background:var(--cy)}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;margin-top:22px}
+.fig{position:relative;aspect-ratio:16/10;border:1px solid var(--line);border-radius:12px;background:#05060a}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+h3.t{font-size:18px;margin:0 0 8px}
+.sizes .row{grid-template-columns:4.5em minmax(0,1fr) 3.6em}
+ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.note{margin-top:16px}
+@media(max-width:600px){.score{grid-template-columns:1fr}}
+</style>
+<section class="wrap res" id="result" hidden>
+  <div class="card">
+    <h2>测试结果</h2>
+    <div class="score" style="margin-top:16px">
+      <div><div class="big" id="total">0</div><div class="grade" id="grade"></div><div class="small mute" id="prev"></div></div>
+      <div class="rows" id="parts"></div>
+    </div>
+    <div class="two">
+      <div><h3 class="t">九点精度：目标 → 捏合位置</h3><div class="fig"><svg id="scatter"></svg></div><p class="small mute" id="accTxt"></p></div>
+      <div class="sizes"><h3 class="t">目标尺寸：命中率</h3><div class="rows" id="sizeRows"></div><p class="small mute" id="sizeTxt"></p></div>
+    </div>
+    <h3 class="t" style="margin-top:22px">建议</h3>
+    <ul class="tips" id="tips"></ul>
+    <div class="acts"><button class="primary" id="again">再测一次</button><button id="copy">复制结果</button></div>
+    <p class="small mute note">得分按捏合时浏览器报告的位置计算，是相对值：窗口大小、距离不同的两次测试不宜直接比较。网页读不到你的视线本身，注视点由 PICO 系统绘制。</p>
+  </div>
+</section>
+
+<footer class="wrap small mute" style="padding:28px max(4vw,16px) 40px">
+  给开发者：PICO 浏览器不会在 <code>position: fixed</code> 的元素上显示系统注视点，本页所有内容都放在普通布局里。
+</footer>
 
 <script src="echarts.min.js"></script>
 <script>
 {
-  const N = 60;          // 窗口内点数
-  const STEP = 5;        // 每点代表 5 秒，和原图一致
-  const TICK = 1000;     // 刷新间隔（毫秒），演示用比真实更快
-
+  /* ---------- 注视点观察区：实时流量图 ---------- */
   const fmt = v => v >= 1024 ? (v/1024).toFixed(1) + ' MB/s' : v.toFixed(1) + ' KB/s';
   const hms = d => d.toTimeString().slice(0,8);
-
-  // 平滑随机游走 + 偶发突发流量
-  const walker = (base, max) => {
-    let v = base, target = base;
-    return () => {
-      if (Math.random() < 0.08) target = Math.random() * max;
-      else if (Math.random() < 0.15) target = base * (0.4 + Math.random());
-      v += (target - v) * 0.25 + (Math.random() - 0.5) * base * 0.15;
-      return Math.max(2, v);
-    };
-  };
-  const nextUp = walker(300, 1800);
-  const nextDown = walker(500, 2600);
-
-  let t = Date.now() - N * STEP * 1000;
-  const times = [], up = [], down = [];
-  for (let i = 0; i < N; i++) { t += STEP * 1000; times.push(t); up.push(nextUp()); down.push(nextDown()); }
-
-  const grad = (c, a1, a2) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-    { offset: 0, color: c + a1 }, { offset: 1, color: c + a2 }
-  ]);
-
-  const chart = echarts.init(document.getElementById('chart'), null, { renderer: 'canvas' });
+  const walker = (base, max) => { let v = base, tg = base; return () => {
+    if (Math.random() < 0.08) tg = Math.random() * max; else if (Math.random() < 0.15) tg = base * (0.4 + Math.random());
+    v += (tg - v) * 0.25 + (Math.random() - 0.5) * base * 0.15; return Math.max(2, v); }; };
+  const nu = walker(300, 1800), nd = walker(500, 2600), N = 60, STEP = 5;
+  let t = Date.now() - N * STEP * 1000; const times = [], up = [], down = [];
+  for (let i = 0; i < N; i++) { t += STEP * 1000; times.push(t); up.push(nu()); down.push(nd()); }
+  const grad = (c, a, b) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: c + a }, { offset: 1, color: c + b }]);
+  const chartEl = document.getElementById('chart');
+  const chart = echarts.init(chartEl);
   chart.setOption({
-    backgroundColor: '#000',
-    animationDurationUpdate: TICK - 100,
-    animationEasingUpdate: 'linear',
-    grid: { left: 0, right: 0, top: '16%', bottom: 0 },
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: '#fff',
-      borderWidth: 0,
-      padding: [8, 12],
-      textStyle: { color: '#222', fontSize: 13 },
+    backgroundColor: '#000', animationDurationUpdate: 900, animationEasingUpdate: 'linear',
+    grid: { left: 0, right: 0, top: '18%', bottom: 0 },
+    tooltip: { trigger: 'axis', backgroundColor: '#fff', borderWidth: 0, padding: [8, 12], textStyle: { color: '#222', fontSize: 13 },
       axisPointer: { type: 'line', lineStyle: { color: '#bbb', type: 'dashed', width: 1 } },
-      formatter: ps => {
-        const i = ps[0].dataIndex, end = new Date(times[i]), start = new Date(times[i] - STEP * 1000);
-        const get = n => ps.find(p => p.seriesName === n);
-        return `${hms(start)}-${hms(end)}<br>下载: ${fmt(get('下载').value)}<br>上传: ${fmt(get('上传').value)}`;
-      }
-    },
+      formatter: ps => { const i = ps[0].dataIndex, g = n => ps.find(p => p.seriesName === n);
+        return `${hms(new Date(times[i]-STEP*1000))}-${hms(new Date(times[i]))}<br>下载: ${fmt(g('下载').value)}<br>上传: ${fmt(g('上传').value)}`; } },
     xAxis: { type: 'category', boundaryGap: false, show: false, data: times },
     yAxis: { type: 'value', show: false, min: 0 },
     series: [
-      { name: '下载', type: 'line', smooth: 0.5, symbol: 'none',
-        lineStyle: { width: 0 }, areaStyle: { color: grad('#5ec8e6', 'd9', '26') }, data: down },
-      { name: '上传', type: 'line', smooth: 0.5, symbol: 'none',
-        lineStyle: { width: 0 }, areaStyle: { color: grad('#5b4ee6', 'cc', '33') }, data: up }
+      { name: '下载', type: 'line', smooth: 0.5, symbol: 'none', lineStyle: { width: 0 }, areaStyle: { color: grad('#4fd1e8', 'd9', '26') }, data: down },
+      { name: '上传', type: 'line', smooth: 0.5, symbol: 'none', lineStyle: { width: 0 }, areaStyle: { color: grad('#6a5cff', 'cc', '33') }, data: up }
     ]
   });
-
   const upEl = document.getElementById('up'), downEl = document.getElementById('down');
   const hud = () => { upEl.textContent = fmt(up[N-1]); downEl.textContent = fmt(down[N-1]); };
   hud();
+  setInterval(() => { t += STEP * 1000; times.push(t); times.shift(); up.push(nu()); up.shift(); down.push(nd()); down.shift();
+    chart.setOption({ xAxis: { data: times }, series: [{ data: down }, { data: up }] }); hud(); }, 1000);
+  const roChart = new ResizeObserver(() => chart.resize()); roChart.observe(chartEl);
 
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setInterval(() => {
-    t += STEP * 1000;
-    times.push(t); times.shift();
-    up.push(nextUp()); up.shift();
-    down.push(nextDown()); down.shift();
-    chart.setOption({
-      animation: !reduce,
-      xAxis: { data: times },
-      series: [{ data: down }, { data: up }]
-    });
-    hud();
-  }, TICK);
+  /* ---------- 测试 ---------- */
+  const $ = id => document.getElementById(id);
+  const field = $('field'), overlay = $('overlay'), info = $('info'), steps = $('steps').children;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const SIZES = [72, 48, 32, 24, 16, 12];
+  let st = null, tgtEl = null;
 
-  const ro = new ResizeObserver(() => chart.resize());
-  ro.observe(document.body);
+  const setStep = n => { [...steps].forEach((s, i) => { s.className = i < n ? 'done' : i === n ? 'on' : ''; }); };
+  const showOverlay = html => { overlay.innerHTML = html; overlay.hidden = false; field.classList.add('idle'); };
+  const hideOverlay = () => { overlay.hidden = true; field.classList.remove('idle'); };
+  const clearTgt = () => { if (tgtEl) { tgtEl.remove(); tgtEl = null; } };
+  const placeTgt = (x, y, size) => {
+    clearTgt(); tgtEl = document.createElement('div'); tgtEl.className = 'tgt';
+    tgtEl.style.cssText = `left:${x*100}%;top:${y*100}%;width:${size}px;height:${size}px`;
+    field.appendChild(tgtEl); st.shownAt = performance.now();
+  };
+  const markAt = (px, py, ok) => {
+    const m = document.createElement('div'); m.className = 'mark';
+    m.style.cssText = `left:${px}px;top:${py}px;background:${ok ? 'var(--ok)' : 'var(--bad)'}`;
+    field.appendChild(m); setTimeout(() => m.remove(), 950);
+  };
+
+  const begin = () => {
+    $('result').hidden = true; $('restart').hidden = false;
+    const grid = []; for (const y of [0.12, 0.5, 0.88]) for (const x of [0.08, 0.5, 0.92]) grid.push([x, y]);
+    const sz = []; SIZES.forEach(s => { for (let k = 0; k < 3; k++) sz.push(s); });
+    st = { phase: 'acc', accQ: shuffle(grid), acc: [], sizeQ: shuffle(sz), size: [], times: [], stab: null, cur: null, shownAt: 0 };
+    setStep(0); hideOverlay(); nextAcc();
+  };
+  const nextAcc = () => {
+    const done = st.acc.length, p = st.accQ[done];
+    if (!p) { st.phase = 'size'; setStep(1); return nextSize(); }
+    st.cur = { x: p[0], y: p[1], size: 44 };
+    info.innerHTML = `九点精度：看着琥珀色圆环中心的小点，捏合。<b>${done + 1}</b> / 9`;
+    placeTgt(p[0], p[1], 44);
+  };
+  const nextSize = () => {
+    const done = st.size.length, s = st.sizeQ[done];
+    if (s === undefined) { st.phase = 'stab'; setStep(2); return stabIntro(); }
+    const r = field.getBoundingClientRect(), mx = (s / 2 + 16) / r.width, my = (s / 2 + 16) / r.height;
+    const x = mx + Math.random() * (1 - 2 * mx), y = my + Math.random() * (1 - 2 * my);
+    st.cur = { x, y, size: s };
+    info.innerHTML = `目标尺寸：圆环会越来越小，捏在圈内算命中。<b>${done + 1}</b> / ${st.sizeQ.length}`;
+    placeTgt(x, y, s);
+  };
+  const stabIntro = () => {
+    clearTgt(); info.textContent = '注视稳定：盯住中心点 6 秒，留意系统注视点是否稳稳停住。';
+    showOverlay('<h3>注视稳定</h3><p>点开始后，视线停在中心的小点上，头别动，观察系统注视点有没有抖动或慢慢漂走。</p><button class="primary" id="stabGo">开始 6 秒注视</button>');
+  };
+  const stabRun = () => {
+    hideOverlay(); field.classList.add('idle'); st.phase = 'stabRun';
+    placeTgt(0.5, 0.5, 20);
+    let n = 6; const c = document.createElement('div'); c.className = 'count'; c.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none';
+    c.textContent = n; field.appendChild(c);
+    const iv = setInterval(() => { n--; c.textContent = n; if (n <= 0) { clearInterval(iv); c.remove(); stabAsk(); } }, 1000);
+  };
+  const RATES = [[1, '漂走或乱跳'], [2, '明显抖动'], [3, '轻微抖动'], [4, '基本稳定'], [5, '稳稳停住']];
+  const stabAsk = () => {
+    clearTgt(); st.phase = 'stabAsk';
+    showOverlay('<h3>刚才注视点表现如何？</h3><div class="rate">' + RATES.map(([v, l]) => `<button data-r="${v}">${v} 分<small>${l}</small></button>`).join('') + '</div>');
+  };
+
+  field.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) {
+      if (b.id === 'start') return begin();
+      if (b.id === 'stabGo') return stabRun();
+      if (b.dataset.r) { st.stab = +b.dataset.r; setStep(3); return finish(); }
+      return;
+    }
+    if (!st || !tgtEl || (st.phase !== 'acc' && st.phase !== 'size')) return;
+    const r = field.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    const tx = st.cur.x * r.width, ty = st.cur.y * r.height;
+    const dist = Math.hypot(px - tx, py - ty), ms = performance.now() - st.shownAt;
+    st.times.push(ms);
+    if (st.phase === 'acc') {
+      st.acc.push({ x: st.cur.x, y: st.cur.y, cx: px / r.width, cy: py / r.height, d: dist, w: r.width, h: r.height });
+      markAt(px, py, dist <= 22); nextAcc();
+    } else {
+      const hit = dist <= st.cur.size / 2;
+      st.size.push({ s: st.cur.size, hit });
+      markAt(px, py, hit); nextSize();
+    }
+  });
+  field.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === field && tgtEl && st && (st.phase === 'acc' || st.phase === 'size')) {
+      e.preventDefault(); const r = field.getBoundingClientRect(), tr = tgtEl.getBoundingClientRect();
+      field.dispatchEvent(new MouseEvent('click', { clientX: tr.left + tr.width / 2, clientY: tr.top + tr.height / 2, bubbles: true }));
+    }
+  });
+
+  /* ---------- 评分 ---------- */
+  const lin = (v, best, worst) => clamp((worst - v) / (worst - best), 0, 1) * 100;
+  const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2; };
+  let last = '';
+  const finish = () => {
+    st.phase = 'done'; clearTgt();
+    showOverlay('<h3>测试完成</h3><p>结果在下方。</p><button class="primary" id="start">再测一次</button>');
+    info.textContent = '测试完成。';
+    const w = st.acc[0].w;
+    const errs = st.acc.map(a => a.d / a.w * 100);             // 误差，占测试区宽度的百分比
+    const accErr = median(errs);
+    const accS = lin(accErr, 1, 8);
+    const wsum = SIZES.reduce((s, z) => s + 72 / z, 0);
+    const bySize = SIZES.map(z => { const r = st.size.filter(x => x.s === z); return { z, hits: r.filter(x => x.hit).length, n: r.length }; });
+    const sizeS = bySize.reduce((s, b) => s + (b.hits / b.n) * (72 / b.z), 0) / wsum * 100;
+    const spd = median(st.times) / 1000, spdS = lin(spd, 0.8, 3);
+    const stabS = (st.stab - 1) / 4 * 100;
+    const total = Math.round(accS * 0.4 + sizeS * 0.3 + stabS * 0.2 + spdS * 0.1);
+    const grade = total >= 90 ? '优秀' : total >= 75 ? '良好' : total >= 60 ? '一般' : '建议重新校准';
+    const col = total >= 75 ? 'var(--ok)' : total >= 60 ? 'var(--am)' : 'var(--bad)';
+
+    $('total').textContent = total; $('total').style.color = col; $('grade').textContent = grade;
+    let prev = null; try { prev = JSON.parse(localStorage.getItem('pico-eye-last') || 'null'); } catch (e) {}
+    $('prev').textContent = prev ? `上次 ${prev.total} 分（${prev.when}）` : '';
+    try { localStorage.setItem('pico-eye-last', JSON.stringify({ total, when: new Date().toLocaleString('zh-CN', { hour12: false }) })); } catch (e) {}
+
+    const parts = [['九点精度', accS, '40%'], ['目标尺寸', sizeS, '30%'], ['注视稳定', stabS, '20%'], ['捏合速度', spdS, '10%']];
+    $('parts').innerHTML = parts.map(([n, v, wt]) => `<div class="row"><span>${n} <span class="mute small">${wt}</span></span><div class="track"><i style="width:${v.toFixed(0)}%"></i></div><b>${Math.round(v)}</b></div>`).join('');
+
+    // 散点：目标与捏合位置
+    const svg = $('scatter'), W = svg.clientWidth || 480, H = svg.clientHeight || 300;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = st.acc.map(a => {
+      const x1 = a.x * W, y1 = a.y * H, x2 = a.cx * W, y2 = a.cy * H;
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff6b6b" stroke-width="1.5"/><circle cx="${x1}" cy="${y1}" r="7" fill="none" stroke="#ffb547" stroke-width="2"/><circle cx="${x2}" cy="${y2}" r="3.5" fill="#4fd1e8"/>`;
+    }).join('');
+    const dx = median(st.acc.map(a => (a.cx - a.x) * a.w)), dy = median(st.acc.map(a => (a.cy - a.y) * a.h));
+    const biased = Math.hypot(dx, dy) > w * 0.015;
+    const bias = biased ? `整体偏${dy < -w*0.01 ? '上' : dy > w*0.01 ? '下' : ''}${dx < -w*0.01 ? '左' : dx > w*0.01 ? '右' : ''}，约 ${Math.round(Math.hypot(dx, dy))} px。` : '没有明显的整体偏移。';
+    $('accTxt').textContent = `琥珀圈是目标，青点是捏合位置。误差中位数约为测试区宽度的 ${accErr.toFixed(1)}%（${Math.round(accErr / 100 * w)} px）；${bias}`;
+
+    $('sizeRows').innerHTML = bySize.map(b => `<div class="row"><span>${b.z} px</span><div class="track"><i style="width:${b.hits / b.n * 100}%;background:${b.hits === b.n ? 'var(--ok)' : b.hits ? 'var(--am)' : 'var(--bad)'}"></i></div><b>${b.hits}/${b.n}</b></div>`).join('');
+    const reliable = bySize.filter(b => b.hits === b.n).map(b => b.z);
+    $('sizeTxt').textContent = reliable.length ? `3 次全中的最小目标：${Math.min(...reliable)} px。做界面时，可点元素最好不小于它。` : '没有哪个尺寸能 3 次全中，建议先重新校准再测。';
+
+    const tips = [];
+    if (accS < 60) tips.push('精度偏低：在系统设置里重新做一次眼动校准，校准时头保持不动、每个点都看稳再移开。');
+    if (biased) tips.push('捏合位置有固定方向的偏移，通常是头显戴歪或瞳距不合适：调正头显、收紧头带后再测。');
+    if (stabS < 50) tips.push('注视点抖动明显：检查镜片和眼动摄像头是否有雾气、指纹，戴眼镜或隐形眼镜时也可能受影响。');
+    if (sizeS < 50) tips.push('小目标命中率低：日常浏览可以把网页放大一些，或让窗口离自己近一点。');
+    if (spdS < 50) tips.push('每次捏合用时较长：可以先在系统里多练习「看 + 捏合」，熟练后速度分会明显提高。');
+    if (!tips.length) tips.push('各项表现都不错，眼动追踪状态良好。');
+    $('tips').innerHTML = tips.map(x => `<li>${x}</li>`).join('');
+
+    last = `PICO 眼动追踪自测：${total} 分（${grade}）\n九点精度 ${Math.round(accS)}，误差 ${accErr.toFixed(1)}%；${bias}\n目标尺寸 ${Math.round(sizeS)}，` +
+      bySize.map(b => `${b.z}px ${b.hits}/${b.n}`).join('，') + `\n注视稳定 ${st.stab}/5；捏合速度中位数 ${spd.toFixed(2)} 秒`;
+    $('result').hidden = false;
+    $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  $('restart').addEventListener('click', begin);
+  $('again').addEventListener('click', () => { field.scrollIntoView({ block: 'center' }); begin(); });
+  $('copy').addEventListener('click', async () => {
+    const b = $('copy');
+    try { await navigator.clipboard.writeText(last); b.textContent = '已复制'; }
+    catch (e) { b.textContent = '复制失败，请手动选择文字'; }
+    setTimeout(() => { b.textContent = '复制结果'; }, 1800);
+  });
 }
 </script>
 </body>
