@@ -1,6 +1,6 @@
 # PICO 眼动追踪自测
 
-给 PICO 头显用户的网页小工具：先在实时流量图上确认系统注视点出现，再做三项测试（九点精度、目标尺寸、注视稳定），得到 0–100 的综合分和改进建议。
+给 PICO 头显用户的网页小工具：先在注视观察板（9 个视标 + 跟随小球）上确认系统注视点出现，再做三项测试（九点精度、目标尺寸、注视稳定），得到 0–100 的综合分和改进建议。
 
 在线使用：https://kia2joy.github.io/traffic-chart/
 
@@ -19,10 +19,10 @@
 
 在 PICO Space Pro（PICO OS 6）的浏览器里，**系统注视点不会显示在 `position: fixed` 的元素上**。图表放进固定定位的容器里时看不到注视点，改为普通布局或 `position: absolute` 后就能看到。滚动、尺寸、按钮、ECharts 配置都不影响。
 
-另外，ECharts 初始化时会给容器写入行内样式 `position: relative`，会覆盖容器自身 CSS 里的 `fixed` / `absolute`。需要定位时请定位外层容器，图表容器只设 `width/height: 100%`。
+另外（早期版本用 ECharts 画图时踩到的坑），ECharts 初始化时会给容器写入行内样式 `position: relative`，会覆盖容器自身 CSS 里的 `fixed` / `absolute`。需要定位时请定位外层容器，图表容器只设 `width/height: 100%`。
 
 另一个观察（尚在验证）：注视点似乎只出现在 `<canvas>` 上。普通 div 拼出来的区域（即使不是按钮）也看不到注视点，所以本页的测试区改为 canvas 绘制。
 
 本页所有元素都不使用 `position: fixed` 或 `sticky`。
 
-图表库：Apache ECharts 5.5.0（Apache-2.0）。
+页面是单个 HTML 文件，不依赖任何外部库，可直接离线使用。

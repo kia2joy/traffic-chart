@@ -8,7 +8,7 @@
 /* 注意：PICO 似乎只在 canvas 上显示系统注视点，且不显示在 position:fixed 元素上；测试区因此用 canvas 绘制
    VOICE: 安静、精确的头显调试台，给戴着头显的人看，字大、目标大
    IDEA: 验光室的视标板——先看注视点，再一项项测，最后出一张"验光单"
-   PICTURE: 实时流量图作为注视点观察区；测试场是一块带网格的视标板
+   PICTURE: 注视观察板（9 个视标 + 一颗缓慢移动的跟随球）；测试场是一块带网格的视标板
    COLOUR and TYPE: 深黑底 #07080c，青 #4fd1e8 主色，紫 #6a5cff 辅色，琥珀 #ffb547 只用于目标；系统无衬线
    LAYOUT: 单列居中，最宽 1100px；全页不使用 position:fixed/sticky（PICO 不在固定定位元素上显示注视点） */
 :root{color-scheme:dark;--bg:#07080c;--card:#10121a;--line:#232736;--ink:#e9ecf3;--mute:#8d93a5;--cy:#4fd1e8;--pu:#6a5cff;--am:#ffb547;--ok:#4fe39a;--bad:#ff6b6b}
@@ -34,16 +34,15 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 </style>
 <header class="wrap head">
   <h1>PICO 眼动追踪自测</h1>
-  <p class="mute">先看下面的图表，确认系统注视点出现；再做三项小测试，得到一个 0–100 的综合分。全程用「看 + 捏合」操作即可。</p>
+  <p class="mute">先在下面的观察板上确认系统注视点出现；再做三项小测试，得到一个 0–100 的综合分。全程用「看 + 捏合」操作即可。</p>
 </header>
 
 <style>
 .watch{display:grid;gap:14px}
-.chartbox{position:relative;height:clamp(300px,48vh,520px);border-radius:14px;overflow:hidden;background:#000}
-#chart{width:100%;height:100%}
-.hud{position:absolute;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;font-size:14px}
-.hud b{color:#fff;font-weight:500;font-variant-numeric:tabular-nums}
-.legend{display:flex;gap:18px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:6px}
+.board{position:relative;height:clamp(300px,48vh,520px);border-radius:14px;overflow:hidden;background:#05060a}
+#board{position:absolute;inset:0;width:100%;height:100%;display:block}
+.modes{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.modes button[aria-pressed=true]{border-color:var(--cy);color:var(--cy)}
 .check{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
 .check div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
 .check b{display:block;font-size:16px;margin-bottom:2px}
@@ -51,14 +50,12 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 <section class="wrap watch">
   <div class="card">
     <h2>第一步：看注视点</h2>
-    <p class="mute">把视线移到图表上的任意位置，停一下。</p>
-    <div class="chartbox" style="margin-top:14px">
-      <div id="chart"></div>
-      <div class="hud">
-        <span>流量统计 <span class="mute">· 演示数据，随机生成</span></span>
-        <span class="legend"><span>上传<i style="background:var(--pu)"></i></span><span>下载<i style="background:var(--cy)"></i></span></span>
-        <span>上传 <b id="up">--</b>　下载 <b id="down">--</b></span>
-      </div>
+    <p class="mute">先依次看板上的 9 个标记，确认四角和边缘也有注视点；再让视线跟着青色小球走，看注视点跟得紧不紧。</p>
+    <div class="board" style="margin-top:14px"><canvas id="board"></canvas></div>
+    <div class="modes" id="modes">
+      <button data-m="slow" aria-pressed="true">小球慢速</button>
+      <button data-m="fast" aria-pressed="false">小球快速</button>
+      <button data-m="stop" aria-pressed="false">停住小球</button>
     </div>
     <div class="check" style="margin-top:14px">
       <div><b>看到注视点，跟手</b>眼动追踪正常，可以开始测试。</div>
@@ -144,44 +141,54 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
 </section>
 
 <footer class="wrap small mute" style="padding:28px max(4vw,16px) 40px">
-  给开发者：PICO 浏览器不会在 <code>position: fixed</code> 的元素上显示系统注视点，另外它似乎只在 <code>&lt;canvas&gt;</code> 上显示注视点，所以本页的图表和测试区都用 canvas 绘制、放在普通布局里。
+  给开发者：PICO 浏览器不会在 <code>position: fixed</code> 的元素上显示系统注视点，另外它似乎只在 <code>&lt;canvas&gt;</code> 上显示注视点，所以本页的观察板和测试区都用 canvas 绘制、放在普通布局里。
 </footer>
 
-<script src="echarts.min.js"></script>
 <script>
 {
-  /* ---------- 注视点观察区：实时流量图 ---------- */
-  const fmt = v => v >= 1024 ? (v/1024).toFixed(1) + ' MB/s' : v.toFixed(1) + ' KB/s';
-  const hms = d => d.toTimeString().slice(0,8);
-  const walker = (base, max) => { let v = base, tg = base; return () => {
-    if (Math.random() < 0.08) tg = Math.random() * max; else if (Math.random() < 0.15) tg = base * (0.4 + Math.random());
-    v += (tg - v) * 0.25 + (Math.random() - 0.5) * base * 0.15; return Math.max(2, v); }; };
-  const nu = walker(300, 1800), nd = walker(500, 2600), N = 60, STEP = 5;
-  let t = Date.now() - N * STEP * 1000; const times = [], up = [], down = [];
-  for (let i = 0; i < N; i++) { t += STEP * 1000; times.push(t); up.push(nu()); down.push(nd()); }
-  const grad = (c, a, b) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: c + a }, { offset: 1, color: c + b }]);
-  const chartEl = document.getElementById('chart');
-  const chart = echarts.init(chartEl);
-  chart.setOption({
-    backgroundColor: '#000', animationDurationUpdate: 900, animationEasingUpdate: 'linear',
-    grid: { left: 0, right: 0, top: '18%', bottom: 0 },
-    tooltip: { trigger: 'axis', backgroundColor: '#fff', borderWidth: 0, padding: [8, 12], textStyle: { color: '#222', fontSize: 13 },
-      axisPointer: { type: 'line', lineStyle: { color: '#bbb', type: 'dashed', width: 1 } },
-      formatter: ps => { const i = ps[0].dataIndex, g = n => ps.find(p => p.seriesName === n);
-        return `${hms(new Date(times[i]-STEP*1000))}-${hms(new Date(times[i]))}<br>下载: ${fmt(g('下载').value)}<br>上传: ${fmt(g('上传').value)}`; } },
-    xAxis: { type: 'category', boundaryGap: false, show: false, data: times },
-    yAxis: { type: 'value', show: false, min: 0 },
-    series: [
-      { name: '下载', type: 'line', smooth: 0.5, symbol: 'none', lineStyle: { width: 0 }, areaStyle: { color: grad('#4fd1e8', 'd9', '26') }, data: down },
-      { name: '上传', type: 'line', smooth: 0.5, symbol: 'none', lineStyle: { width: 0 }, areaStyle: { color: grad('#6a5cff', 'cc', '33') }, data: up }
-    ]
-  });
-  const upEl = document.getElementById('up'), downEl = document.getElementById('down');
-  const hud = () => { upEl.textContent = fmt(up[N-1]); downEl.textContent = fmt(down[N-1]); };
-  hud();
-  setInterval(() => { t += STEP * 1000; times.push(t); times.shift(); up.push(nu()); up.shift(); down.push(nd()); down.shift();
-    chart.setOption({ xAxis: { data: times }, series: [{ data: down }, { data: up }] }); hud(); }, 1000);
-  const roChart = new ResizeObserver(() => chart.resize()); roChart.observe(chartEl);
+  /* ---------- 注视观察板（canvas：PICO 只在 canvas 上显示注视点） ---------- */
+  const bc = document.getElementById('board'), bx = bc.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const MARKS = [[0.07,0.1,'左上'],[0.5,0.1,'上'],[0.93,0.1,'右上'],[0.07,0.5,'左'],[0.5,0.5,'中心'],[0.93,0.5,'右'],[0.07,0.9,'左下'],[0.5,0.9,'下'],[0.93,0.9,'右下']];
+  let mode = reduce ? 'stop' : 'slow', phase = 0, lastT = performance.now(), trail = [];
+  const sizeBoard = () => { const d = window.devicePixelRatio || 1; bc.width = Math.round(bc.clientWidth * d); bc.height = Math.round(bc.clientHeight * d); bx.setTransform(d, 0, 0, d, 0, 0); trail = []; };
+  const frame = now => {
+    const W = bc.clientWidth, H = bc.clientHeight, dt = Math.min(64, now - lastT); lastT = now;
+    if (mode !== 'stop') phase += dt / 1000 * (mode === 'fast' ? 0.9 : 0.35);
+    bx.fillStyle = '#05060a'; bx.fillRect(0, 0, W, H);
+    // 柔和的同心圆背景
+    const cx = W / 2, cy = H / 2;
+    bx.strokeStyle = '#151927'; bx.lineWidth = 1;
+    for (let r = 40; r < Math.hypot(W, H) / 2; r += 40) { bx.beginPath(); bx.arc(cx, cy, r, 0, 7); bx.stroke(); }
+    // 9 个视标
+    bx.font = '14px -apple-system,"PingFang SC",sans-serif'; bx.textAlign = 'center'; bx.textBaseline = 'top';
+    for (const [x, y, l] of MARKS) {
+      const px = x * W, py = y * H;
+      bx.strokeStyle = '#ffb547'; bx.lineWidth = 2;
+      bx.beginPath(); bx.arc(px, py, 14, 0, 7); bx.stroke();
+      bx.beginPath(); bx.moveTo(px - 22, py); bx.lineTo(px - 8, py); bx.moveTo(px + 8, py); bx.lineTo(px + 22, py);
+      bx.moveTo(px, py - 22); bx.lineTo(px, py - 8); bx.moveTo(px, py + 8); bx.lineTo(px, py + 22); bx.stroke();
+      bx.fillStyle = '#ffb547'; bx.beginPath(); bx.arc(px, py, 2.5, 0, 7); bx.fill();
+      bx.fillStyle = '#8d93a5'; bx.textBaseline = y > 0.7 ? 'bottom' : 'top'; bx.fillText(l, px, y > 0.7 ? py - 26 : py + 26);
+    }
+    // 跟随球：利萨如轨迹
+    const ax = W * 0.36, ay = H * 0.3;
+    const bxp = cx + ax * Math.sin(phase * 1.3), byp = cy + ay * Math.sin(phase * 2 + 0.6);
+    if (mode !== 'stop') { trail.push([bxp, byp]); if (trail.length > 40) trail.shift(); } else trail = [];
+    for (let k = 0; k < trail.length; k++) { bx.globalAlpha = k / trail.length * 0.25; bx.fillStyle = '#4fd1e8'; bx.beginPath(); bx.arc(trail[k][0], trail[k][1], 5, 0, 7); bx.fill(); }
+    bx.globalAlpha = 1;
+    const g = bx.createRadialGradient(bxp, byp, 0, bxp, byp, 26); g.addColorStop(0, 'rgba(79,209,232,.45)'); g.addColorStop(1, 'rgba(79,209,232,0)');
+    bx.fillStyle = g; bx.beginPath(); bx.arc(bxp, byp, 26, 0, 7); bx.fill();
+    bx.fillStyle = '#4fd1e8'; bx.beginPath(); bx.arc(bxp, byp, 9, 0, 7); bx.fill();
+    bx.fillStyle = '#04141a'; bx.beginPath(); bx.arc(bxp, byp, 2.5, 0, 7); bx.fill();
+    requestAnimationFrame(frame);
+  };
+  const roBoard = new ResizeObserver(sizeBoard); roBoard.observe(bc);
+  sizeBoard(); requestAnimationFrame(frame);
+  const modes = document.getElementById('modes');
+  const setMode = m => { mode = m; modes.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); };
+  setMode(mode);
+  modes.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
 
   /* ---------- 测试 ---------- */
   const $ = id => document.getElementById(id);
