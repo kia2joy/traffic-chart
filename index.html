@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PICO 眼动追踪自测</title>
 <style>
-/* VOICE: 安静、精确的头显调试台，给戴着头显的人看，字大、目标大
+/* 注意：测试区曾加 role=button / tabindex / cursor 时 PICO 不显示注视点，去掉后待验证
+   VOICE: 安静、精确的头显调试台，给戴着头显的人看，字大、目标大
    IDEA: 验光室的视标板——先看注视点，再一项项测，最后出一张"验光单"
    PICTURE: 实时流量图作为注视点观察区；测试场是一块带网格的视标板
    COLOUR and TYPE: 深黑底 #07080c，青 #4fd1e8 主色，紫 #6a5cff 辅色，琥珀 #ffb547 只用于目标；系统无衬线
@@ -21,7 +22,7 @@ p{margin:.4em 0}.mute{color:var(--mute)}.small{font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.5vw,28px)}
 button{min-height:52px;padding:0 22px;border-radius:14px;border:1px solid var(--line);background:#1a1d29;color:var(--ink);font:inherit;cursor:pointer}
 button.primary{background:var(--cy);border-color:var(--cy);color:#04141a;font-weight:600}
-button:focus-visible,.field:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -75,9 +76,8 @@ button:focus-visible,.field:focus-visible{outline:3px solid var(--cy);outline-of
 .steps span.done{color:var(--ok);border-color:#2a5a44}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px}
 .bar .info{font-size:16px}.bar .info b{color:var(--cy);font-variant-numeric:tabular-nums}
-.field{position:relative;aspect-ratio:16/10;max-height:68vh;width:100%;margin:0 auto;border-radius:14px;border:1px solid var(--line);cursor:crosshair;overflow:hidden;
+.field{position:relative;aspect-ratio:16/10;max-height:68vh;width:100%;margin:0 auto;border-radius:14px;border:1px solid var(--line);overflow:hidden;
   background:#05060a linear-gradient(var(--line) 1px,transparent 1px) 0 0/10% 10%,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/10% 10%;touch-action:manipulation}
-.field.idle{cursor:default}
 .tgt{position:absolute;border-radius:50%;border:2px solid var(--am);transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 6px rgba(255,181,71,.08)}
 .tgt::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--am)}
 .mark{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;pointer-events:none;animation:fade .9s forwards}
@@ -98,7 +98,7 @@ button:focus-visible,.field:focus-visible{outline:3px solid var(--cy);outline-of
       <div class="info" id="info">准备好后点「开始测试」。每个目标只捏合一次，看着中心那个小点再捏。</div>
       <button id="restart" hidden>重新开始</button>
     </div>
-    <div class="field idle" id="field" role="button" tabindex="0" aria-label="测试区域：看着目标中心捏合">
+    <div class="field idle" id="field">
       <div class="overlay" id="overlay">
         <h3>约 1 分钟</h3>
         <p>九点精度 9 次 · 目标尺寸 18 次 · 注视稳定 6 秒。头部尽量保持不动，只用眼睛找目标。</p>
@@ -272,13 +272,6 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
       markAt(px, py, hit); nextSize();
     }
   });
-  field.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target === field && tgtEl && st && (st.phase === 'acc' || st.phase === 'size')) {
-      e.preventDefault(); const r = field.getBoundingClientRect(), tr = tgtEl.getBoundingClientRect();
-      field.dispatchEvent(new MouseEvent('click', { clientX: tr.left + tr.width / 2, clientY: tr.top + tr.height / 2, bubbles: true }));
-    }
-  });
-
   /* ---------- 评分 ---------- */
   const lin = (v, best, worst) => clamp((worst - v) / (worst - best), 0, 1) * 100;
   const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2; };
