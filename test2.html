@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注视点测试 2</title>
+<style>
+/* VOICE: 实验台
+   IDEA: 正式版页面原样复刻，逐项切换页面结构，找出让 PICO 不显示注视点的那一项
+   PICTURE: 全屏流量图，底部一排开关
+   COLOUR and TYPE: 纯黑底，紫/青曲线，系统无衬线
+   LAYOUT: 图表铺满，开关条固定在底部最上层 */
+html,body{margin:0;height:100%;background:#000;color:#e6e6e6;
+  font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+html.noscroll,html.noscroll body{overflow:hidden}
+#chart.fixed{position:fixed;inset:0}
+#chart.flow{position:relative;width:100%;height:100vh}
+.tall{height:60vh;display:none;padding:20px;color:#666}
+html.scrollpad .tall{display:block}
+.hud{position:fixed;top:24px;left:28px;right:28px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
+.title{font-size:15px;font-weight:600}
+.legend{display:flex;gap:22px}.legend span{display:inline-flex;align-items:center;gap:8px}
+.dot{width:11px;height:11px;border-radius:50%}
+.rate{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rate b{font-weight:500;color:#fff}
+html.nohud .hud{display:none}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;flex-wrap:wrap;gap:10px;padding:12px 16px;background:rgba(0,0,0,.75)}
+.bar button{min-height:48px;padding:0 16px;border-radius:10px;border:1px solid #444;background:#151515;color:#ddd;font:inherit;font-size:15px;cursor:pointer}
+.bar button[aria-pressed=true]{background:#2a2470;border-color:#5b4ee6;color:#fff}
+.bar .hide{background:#3a1f12;border-color:#b0602c}
+.bar button:focus-visible{outline:2px solid #5ec8e6;outline-offset:2px}
+.count{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:10;font-size:13px;color:#777;display:none;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="title">流量统计</div>
+  <div class="legend"><span>上传 <i class="dot" style="background:#5b4ee6"></i></span><span>下载 <i class="dot" style="background:#5ec8e6"></i></span></div>
+  <div class="rate">上传: <b id="up">--</b><br>下载: <b id="down">--</b></div>
+</div>
+<div id="chart" class="fixed"></div>
+<div class="tall">（下方留白，用来让页面可以滚动）</div>
+<div class="bar" id="bar"></div>
+<div class="count" id="count"></div>
+
+<script src="echarts.min.js"></script>
+<script>
+{
+  const root = document.documentElement, chartEl = document.getElementById('chart');
+  // 开 = 和正式版 index.html 一致
+  const opts = [
+    { k: 'hud',    label: '叠加文字层' },
+    { k: 'fixed',  label: '图表 fixed 铺满' },
+    { k: 'noscroll', label: '禁止滚动' }
+  ];
+  const S = { hud: true, fixed: true, noscroll: true };
+  const apply = () => {
+    root.classList.toggle('nohud', !S.hud);
+    root.classList.toggle('noscroll', S.noscroll);
+    root.classList.toggle('scrollpad', !S.noscroll);
+    chartEl.className = S.fixed ? 'fixed' : 'flow';
+    chart && chart.resize();
+  };
+  const bar = document.getElementById('bar'), count = document.getElementById('count');
+  const renderBar = () => {
+    bar.innerHTML = opts.map(o => `<button data-k="${o.k}" aria-pressed="${S[o.k]}">${o.label}</button>`).join('')
+      + '<button class="hide" data-h="1">隐藏按钮 15 秒</button>';
+  };
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.k) { S[b.dataset.k] = !S[b.dataset.k]; renderBar(); apply(); }
+    if (b.dataset.h) {
+      // 把按钮从页面里彻底移除（不只是隐藏），15 秒后放回
+      bar.remove(); let n = 15; count.style.display = 'block'; count.textContent = `按钮已移除，${n} 秒后恢复`;
+      const iv = setInterval(() => { n--; count.textContent = `按钮已移除，${n} 秒后恢复`;
+        if (n <= 0) { clearInterval(iv); count.style.display = 'none'; document.body.appendChild(bar); } }, 1000);
+    }
+  });
+
+  // 图表部分与 index.html 完全相同
+  const N = 60, STEP = 5, TICK = 1000;
+  const fmt = v => v >= 1024 ? (v/1024).toFixed(1) + ' MB/s' : v.toFixed(1) + ' KB/s';
+  const hms = d => d.toTimeString().slice(0,8);
+  const walker = (base, max) => { let v = base, target = base; return () => {
+    if (Math.random() < 0.08) target = Math.random() * max; else if (Math.random() < 0.15) target = base * (0.4 + Math.random());
+    v += (target - v) * 0.25 + (Math.random() - 0.5) * base * 0.15; return Math.max(2, v); }; };
+  const nextUp = walker(300, 1800), nextDown = walker(500, 2600);
+  let t = Date.now() - N * STEP * 1000; const times = [], up = [], down = [];
+  for (let i = 0; i < N; i++) { t += STEP * 1000; times.push(t); up.push(nextUp()); down.push(nextDown()); }
+  const grad = (c, a1, a2) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: c + a1 }, { offset: 1, color: c + a2 }]);
+  const chart = echarts.init(chartEl);
+  chart.setOption({
+    backgroundColor: '#000', animationDurationUpdate: TICK - 100, animationEasingUpdate: 'linear',
+    grid: { left: 0, right: 0, top: '16%', bottom: 0 },
+    tooltip: { trigger: 'axis', backgroundColor: '#fff', borderWidth: 0, padding: [8, 12], textStyle: { color: '#222', fontSize: 13 },
+      axisPointer: { type: 'line', lineStyle: { color: '#bbb', type: 'dashed', width: 1 } },
+      formatter: ps => { const i = ps[0].dataIndex, end = new Date(times[i]), start = new Date(times[i] - STEP * 1000);
+        const get = n => ps.find(p => p.seriesName === n);
+        return `${hms(start)}-${hms(end)}<br>下载: ${fmt(get('下载').value)}<br>上传: ${fmt(get('上传').value)}`; } },
+    xAxis: { type: 'category', boundaryGap: false, show: false, data: times },
+    yAxis: { type: 'value', show: false, min: 0 },
+    series: [
+      { name: '下载', type: 'line', smooth: 0.5, symbol: 'none', lineStyle: { width: 0 }, areaStyle: { color: grad('#5ec8e6', 'd9', '26') }, data: down },
+      { name: '上传', type: 'line', smooth: 0.5, symbol: 'none', lineStyle: { width: 0 }, areaStyle: { color: grad('#5b4ee6', 'cc', '33') }, data: up }
+    ]
+  });
+  const upEl = document.getElementById('up'), downEl = document.getElementById('down');
+  const hud = () => { upEl.textContent = fmt(up[N-1]); downEl.textContent = fmt(down[N-1]); };
+  hud();
+  setInterval(() => { t += STEP * 1000; times.push(t); times.shift(); up.push(nextUp()); up.shift(); down.push(nextDown()); down.shift();
+    chart.setOption({ xAxis: { data: times }, series: [{ data: down }, { data: up }] }); hud(); }, TICK);
+  const ro = new ResizeObserver(() => chart.resize()); ro.observe(document.body);
+  renderBar(); apply();
+}
+</script>
+</body>
+</html>
