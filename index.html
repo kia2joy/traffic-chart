@@ -10,11 +10,10 @@
    PICTURE: 两条平滑面积曲线（上传紫、下载青），从右侧持续流入
    COLOUR and TYPE: 纯黑底，紫 #5b4ee6 / 青 #5ec8e6，系统无衬线
    LAYOUT: 图表铺满视口，图例居中，实时速率在右上角 */
-html,body{margin:0;height:100%;background:#000;color:#e6e6e6;overflow:hidden;
+html,body{margin:0;height:100%;background:#000;color:#e6e6e6;overflow:hidden;position:relative;
   font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-#stage{position:fixed;inset:0}
 #chart{width:100%;height:100%}
-.hud{position:fixed;top:clamp(14px,3vh,28px);left:clamp(16px,3vw,36px);right:clamp(16px,3vw,36px);
+.hud{position:absolute;top:clamp(14px,3vh,28px);left:clamp(16px,3vw,36px);right:clamp(16px,3vw,36px);
   display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
 .title{font-size:15px;font-weight:600;letter-spacing:.02em}
 .legend{display:flex;gap:22px;font-size:14px}
@@ -22,7 +21,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e6e6;overflow:hidden;
 .dot{width:11px;height:11px;border-radius:50%}
 .rate{text-align:right;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rate b{font-weight:500;color:#fff}
-.note{position:fixed;left:clamp(16px,3vw,36px);bottom:12px;font-size:12px;color:#666;z-index:2}
+.note{position:absolute;left:clamp(16px,3vw,36px);bottom:12px;font-size:12px;color:#666;z-index:2}
 @media(max-width:600px){.legend{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -36,7 +35,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e6e6;overflow:hidden;
   </div>
   <div class="rate">上传: <b id="up">--</b><br>下载: <b id="down">--</b></div>
 </div>
-<div id="stage"><div id="chart"></div></div>
+<div id="chart"></div>
 <div class="note">演示数据，随机生成</div>
 
 <script src="echarts.min.js"></script>
