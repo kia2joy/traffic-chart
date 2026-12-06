@@ -12,7 +12,8 @@
    LAYOUT: 图表铺满视口，图例居中，实时速率在右上角 */
 html,body{margin:0;height:100%;background:#000;color:#e6e6e6;overflow:hidden;
   font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-#chart{position:fixed;inset:0}
+#stage{position:fixed;inset:0}
+#chart{width:100%;height:100%}
 .hud{position:fixed;top:clamp(14px,3vh,28px);left:clamp(16px,3vw,36px);right:clamp(16px,3vw,36px);
   display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
 .title{font-size:15px;font-weight:600;letter-spacing:.02em}
@@ -35,7 +36,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e6e6;overflow:hidden;
   </div>
   <div class="rate">上传: <b id="up">--</b><br>下载: <b id="down">--</b></div>
 </div>
-<div id="chart"></div>
+<div id="stage"><div id="chart"></div></div>
 <div class="note">演示数据，随机生成</div>
 
 <script src="echarts.min.js"></script>
