@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流量统计图表</title>
+<style>
+/* VOICE: 安静的网络监控屏
+   IDEA: 路由器首页那张实时流量面积图，放大到全屏
+   PICTURE: 两条平滑面积曲线（上传紫、下载青），从右侧持续流入
+   COLOUR and TYPE: 纯黑底，紫 #5b4ee6 / 青 #5ec8e6，系统无衬线
+   LAYOUT: 图表铺满视口，图例居中，实时速率在右上角 */
+html,body{margin:0;height:100%;background:#000;color:#e6e6e6;overflow:hidden;
+  font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+#chart{position:fixed;inset:0}
+.hud{position:fixed;top:clamp(14px,3vh,28px);left:clamp(16px,3vw,36px);right:clamp(16px,3vw,36px);
+  display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
+.title{font-size:15px;font-weight:600;letter-spacing:.02em}
+.legend{display:flex;gap:22px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.dot{width:11px;height:11px;border-radius:50%}
+.rate{text-align:right;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rate b{font-weight:500;color:#fff}
+.note{position:fixed;left:clamp(16px,3vw,36px);bottom:12px;font-size:12px;color:#666;z-index:2}
+@media(max-width:600px){.legend{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="title">流量统计</div>
+  <div class="legend">
+    <span>上传 <i class="dot" style="background:#5b4ee6"></i></span>
+    <span>下载 <i class="dot" style="background:#5ec8e6"></i></span>
+  </div>
+  <div class="rate">上传: <b id="up">--</b><br>下载: <b id="down">--</b></div>
+</div>
+<div id="chart"></div>
+<div class="note">演示数据，随机生成</div>
+
+<script src="echarts.min.js"></script>
+<script>
+{
+  const N = 60;          // 窗口内点数
+  const STEP = 5;        // 每点代表 5 秒，和原图一致
+  const TICK = 1000;     // 刷新间隔（毫秒），演示用比真实更快
+
+  const fmt = v => v >= 1024 ? (v/1024).toFixed(1) + ' MB/s' : v.toFixed(1) + ' KB/s';
+  const hms = d => d.toTimeString().slice(0,8);
+
+  // 平滑随机游走 + 偶发突发流量
+  const walker = (base, max) => {
+    let v = base, target = base;
+    return () => {
+      if (Math.random() < 0.08) target = Math.random() * max;
+      else if (Math.random() < 0.15) target = base * (0.4 + Math.random());
+      v += (target - v) * 0.25 + (Math.random() - 0.5) * base * 0.15;
+      return Math.max(2, v);
+    };
+  };
+  const nextUp = walker(300, 1800);
+  const nextDown = walker(500, 2600);
+
+  let t = Date.now() - N * STEP * 1000;
+  const times = [], up = [], down = [];
+  for (let i = 0; i < N; i++) { t += STEP * 1000; times.push(t); up.push(nextUp()); down.push(nextDown()); }
+
+  const grad = (c, a1, a2) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+    { offset: 0, color: c + a1 }, { offset: 1, color: c + a2 }
+  ]);
+
+  const chart = echarts.init(document.getElementById('chart'), null, { renderer: 'canvas' });
+  chart.setOption({
+    backgroundColor: '#000',
+    animationDurationUpdate: TICK - 100,
+    animationEasingUpdate: 'linear',
+    grid: { left: 0, right: 0, top: '16%', bottom: 0 },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: '#fff',
+      borderWidth: 0,
+      padding: [8, 12],
+      textStyle: { color: '#222', fontSize: 13 },
+      axisPointer: { type: 'line', lineStyle: { color: '#bbb', type: 'dashed', width: 1 } },
+      formatter: ps => {
+        const i = ps[0].dataIndex, end = new Date(times[i]), start = new Date(times[i] - STEP * 1000);
+        const get = n => ps.find(p => p.seriesName === n);
+        return `${hms(start)}-${hms(end)}<br>下载: ${fmt(get('下载').value)}<br>上传: ${fmt(get('上传').value)}`;
+      }
+    },
+    xAxis: { type: 'category', boundaryGap: false, show: false, data: times },
+    yAxis: { type: 'value', show: false, min: 0 },
+    series: [
+      { name: '下载', type: 'line', smooth: 0.5, symbol: 'none',
+        lineStyle: { width: 0 }, areaStyle: { color: grad('#5ec8e6', 'd9', '26') }, data: down },
+      { name: '上传', type: 'line', smooth: 0.5, symbol: 'none',
+        lineStyle: { width: 0 }, areaStyle: { color: grad('#5b4ee6', 'cc', '33') }, data: up }
+    ]
+  });
+
+  const upEl = document.getElementById('up'), downEl = document.getElementById('down');
+  const hud = () => { upEl.textContent = fmt(up[N-1]); downEl.textContent = fmt(down[N-1]); };
+  hud();
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setInterval(() => {
+    t += STEP * 1000;
+    times.push(t); times.shift();
+    up.push(nextUp()); up.shift();
+    down.push(nextDown()); down.shift();
+    chart.setOption({
+      animation: !reduce,
+      xAxis: { data: times },
+      series: [{ data: down }, { data: up }]
+    });
+    hud();
+  }, TICK);
+
+  const ro = new ResizeObserver(() => chart.resize());
+  ro.observe(document.body);
+}
+</script>
+</body>
+</html>
