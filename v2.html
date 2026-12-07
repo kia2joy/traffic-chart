@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PICO 眼动追踪自测 · 峰威尔</title>
+<title>Pico Space Pro 眼动追踪测试工具 · 峰威尔</title>
 <style>
 /* 注意：PICO 似乎只在 canvas 上显示系统注视点，且不显示在 position:fixed 元素上；测试区因此用 canvas 绘制
    VOICE: 安静、精确的头显调试台，给戴着头显的人看，字大、目标大
@@ -48,7 +48,7 @@ body.compact .head h1,body.compact .head .brand{display:none}
 .code input:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
 </style>
 <header class="wrap head">
-  <h1>PICO 眼动追踪自测</h1>
+  <h1>Pico Space Pro 眼动追踪测试工具</h1>
   <p class="small mute brand">本工具由 <b style="color:var(--ink)">峰威尔 phwear</b> 提供 · PICO 近视镜片插片</p>
   <ol class="flow" id="flow"><li data-v="watch">1 看注视点</li><li data-v="test">2 小测试</li><li data-v="result">3 结果</li></ol>
   <div class="chal" id="chal" hidden></div>
@@ -417,7 +417,7 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
     const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0d1f27'); g.addColorStop(1, '#1b1840');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     const F = '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
-    c.fillStyle = '#e9ecf3'; c.font = `600 22px ${F}`; c.textBaseline = 'top'; c.fillText('我的 PICO 眼动追踪成绩', 28, 26);
+    c.fillStyle = '#e9ecf3'; c.font = `600 22px ${F}`; c.textBaseline = 'top'; c.fillText('我的 Pico Space Pro 眼动追踪成绩', 28, 26);
     c.fillStyle = v.total >= 75 ? '#4fe39a' : v.total >= 60 ? '#ffb547' : '#ff6b6b'; c.font = `700 104px ${F}`; c.fillText(String(v.total), 26, 66);
     c.fillStyle = '#e9ecf3'; c.font = `600 24px ${F}`; c.fillText(grade, 30, 182);
     c.fillStyle = '#8d93a5'; c.font = `15px ${F}`; c.fillText(GL[v.g] || '', 30, 216);
@@ -485,10 +485,10 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
     $('promo').innerHTML = promoHtml(glasses, total);
     $('phoneUrl').textContent = BASE.replace(/^https?:\/\//, '');
     $('rcode').textContent = code;
-    shareText = `我的 PICO 眼动追踪测出 ${total} 分（${grade}），你能超过我吗？${BASE}#c=${code} #PICO眼动测试`;
+    shareText = `我的 Pico Space Pro 眼动追踪测出 ${total} 分（${grade}），你能超过我吗？${BASE}#c=${code} #PICO眼动测试`;
     drawCard(vals, grade);
 
-    last = `PICO 眼动追踪自测：${total} 分（${grade}）\n九点精度 ${Math.round(accS)}，误差 ${accErr.toFixed(1)}%；${bias}\n目标尺寸 ${Math.round(sizeS)}，` +
+    last = `Pico Space Pro 眼动追踪测试：${total} 分（${grade}）\n九点精度 ${Math.round(accS)}，误差 ${accErr.toFixed(1)}%；${bias}\n目标尺寸 ${Math.round(sizeS)}，` +
       bySize.map(b => `${b.z}px ${b.hits}/${b.n}`).join('，') + `\n注视稳定 ${st.stab}/5；捏合速度中位数 ${spd.toFixed(2)} 秒`;
     view('result');
   };
