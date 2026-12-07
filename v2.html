@@ -31,6 +31,15 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 <style>
 .head{padding-top:clamp(28px,5vw,56px);padding-bottom:20px}
 .head p{max-width:46em;font-size:18px}
+.head{padding-bottom:16px}
+body.compact .head{padding-top:18px}
+body.compact .head h1,body.compact .head .brand{display:none}
+.flow{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:14px 0 0}
+.flow li{padding:8px 16px;border-radius:999px;border:1px solid var(--line);font-size:15px;color:var(--mute)}
+.flow li.on{border-color:var(--cy);color:var(--cy);font-weight:600}
+.flow li.done{color:var(--ok);border-color:#2a5a44}
+.next{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+.next .primary{min-height:60px;font-size:19px;padding:0 28px}
 .chal{margin-top:14px;padding:14px 18px;border-radius:14px;background:#2a2470;border:1px solid var(--pu);font-size:18px}
 .code{margin-top:16px;display:grid;gap:8px;max-width:560px}
 .code label{font-size:15px;color:var(--mute)}
@@ -40,8 +49,8 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 </style>
 <header class="wrap head">
   <h1>PICO 眼动追踪自测</h1>
-  <p class="mute">先在下面的观察板上确认系统注视点出现；再做三项小测试，得到一个 0–100 的综合分。全程用「看 + 捏合」操作即可。</p>
-  <p class="small mute">本工具由 <b style="color:var(--ink)">峰威尔 phwear</b> 提供 · PICO 近视镜片插片</p>
+  <p class="small mute brand">本工具由 <b style="color:var(--ink)">峰威尔 phwear</b> 提供 · PICO 近视镜片插片</p>
+  <ol class="flow" id="flow"><li data-v="watch">1 看注视点</li><li data-v="test">2 小测试</li><li data-v="result">3 结果</li></ol>
   <div class="chal" id="chal" hidden></div>
   <form class="code" id="codeForm" autocomplete="off">
     <label for="codeIn">已在头显里测过？输入报告码，在手机上查看报告</label>
@@ -68,7 +77,7 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 
 <style>
 .watch{display:grid;gap:14px}
-.board{position:relative;height:clamp(300px,48vh,520px);border-radius:14px;overflow:hidden;background:#05060a}
+.board{position:relative;height:clamp(240px,calc(100vh - 515px),520px);border-radius:14px;overflow:hidden;background:#05060a}
 #board{position:absolute;inset:0;width:100%;height:100%;display:block}
 .modes{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .modes button[aria-pressed=true]{border-color:var(--cy);color:var(--cy)}
@@ -76,15 +85,16 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 .check div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
 .check b{display:block;font-size:16px;margin-bottom:2px}
 </style>
-<section class="wrap watch">
+<section class="wrap watch" id="vWatch">
   <div class="card">
-    <h2>第一步：看注视点</h2>
+    <h2>看注视点</h2>
     <p class="mute">先依次看板上的 9 个标记，确认四角和边缘也有注视点；再让视线跟着青色小球走，看注视点跟得紧不紧。</p>
     <div class="board" style="margin-top:14px"><canvas id="board"></canvas></div>
     <div class="modes" id="modes">
       <button data-m="slow" aria-pressed="true">小球慢速</button>
       <button data-m="fast" aria-pressed="false">小球快速</button>
       <button data-m="stop" aria-pressed="false">停住小球</button>
+      <button class="primary" id="goTest" style="margin-left:auto;min-height:56px;font-size:18px">注视点正常，开始测试 →</button>
     </div>
     <div class="check" style="margin-top:14px">
       <div><b>看到注视点，跟手</b>眼动追踪正常，可以开始测试。</div>
@@ -95,14 +105,14 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 </section>
 
 <style>
-.test{margin-top:22px}
+.test{margin-top:0}
 .steps{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
 .steps span{padding:6px 14px;border-radius:999px;border:1px solid var(--line);font-size:14px;color:var(--mute)}
 .steps span.on{border-color:var(--cy);color:var(--cy)}
 .steps span.done{color:var(--ok);border-color:#2a5a44}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px}
 .bar .info{font-size:16px}.bar .info b{color:var(--cy);font-variant-numeric:tabular-nums}
-.field{position:relative;aspect-ratio:16/10;max-height:68vh;width:100%;margin:0 auto;border-radius:14px;border:1px solid var(--line);overflow:hidden;
+.field{position:relative;aspect-ratio:16/10;max-height:max(280px,calc(100vh - 300px));width:100%;margin:0 auto;border-radius:14px;border:1px solid var(--line);overflow:hidden;
   background:#05060a;touch-action:manipulation}
 #fc{position:absolute;inset:0;width:100%;height:100%;display:block}
 .overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px;background:rgba(5,6,10,.82)}
@@ -112,13 +122,13 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 .rate button{min-width:120px;flex-direction:column;line-height:1.25;padding:8px 14px}
 .rate small{display:block;color:var(--mute);font-size:13px}
 </style>
-<section class="wrap test">
+<section class="wrap test" id="vTest" hidden>
   <div class="card">
-    <h2>第二步：三项小测试</h2>
+    <h2>三项小测试</h2>
     <div class="steps" id="steps"><span>1 九点精度</span><span>2 目标尺寸</span><span>3 注视稳定</span><span>结果</span></div>
     <div class="bar">
       <div class="info" id="info">准备好后选择你戴的是什么，测试随即开始。每个目标只捏合一次，看着中心那个小点再捏。</div>
-      <button id="restart" hidden>重新开始</button>
+      <span style="display:flex;gap:10px"><button id="back">← 看注视点</button><button id="restart" hidden>重新开始</button></span>
     </div>
     <div class="field idle" id="field">
       <canvas id="fc"></canvas>
@@ -133,7 +143,7 @@ button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 </section>
 
 <style>
-.res{margin:22px auto 0}
+.res{margin:0 auto}
 .score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,4vw,40px);align-items:center}
 .big{font-size:clamp(72px,12vw,120px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .grade{font-size:26px;font-weight:600}
@@ -188,7 +198,7 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
       </div>
       <div><h3 class="t">成绩卡片</h3><canvas id="cardCv" class="cardcv"></canvas><p class="small mute">用头显截图保存这张卡片，PICO 截图可同步到手机后发朋友圈、小红书。</p></div>
     </div>
-    <div class="acts"><button class="primary" id="again">再测一次</button><button id="copy">复制结果</button></div>
+    <div class="acts"><button class="primary" id="again">再测一次</button><button id="toWatch">回到第一步</button><button id="copy">复制结果</button></div>
     <p class="small mute note">得分按捏合时浏览器报告的位置计算，是相对值：窗口大小、距离不同的两次测试不宜直接比较。网页读不到你的视线本身，注视点由 PICO 系统绘制。</p>
   </div>
 </section>
@@ -239,9 +249,9 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
   const roBoard = new ResizeObserver(sizeBoard); roBoard.observe(bc);
   sizeBoard(); requestAnimationFrame(frame);
   const modes = document.getElementById('modes');
-  const setMode = m => { mode = m; modes.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); };
+  const setMode = m => { mode = m; modes.querySelectorAll('button[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); };
   setMode(mode);
-  modes.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
+  modes.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) setMode(b.dataset.m); });
 
   /* ---------- 测试 ---------- */
   const $ = id => document.getElementById(id);
@@ -285,8 +295,24 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
   const placeTgt = (x, y, size) => { tgt = { x, y, size }; field.dataset.t = x + ',' + y; st.shownAt = performance.now(); redraw(); };
   const markAt = (px, py, ok) => { marks.push({ x: px, y: py, ok, t: performance.now() }); redraw(); };
 
+  /* 一步一步显示：同一个网址，只切换显示哪一块 */
+  const VIEWS = { watch: 'vWatch', test: 'vTest', result: 'result', report: 'report' };
+  let cur = '';
+  const view = v => {
+    if (cur === v && v !== 'result') return;
+    cur = v;
+    for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = k !== v;
+    $('codeForm').hidden = v !== 'watch';
+    document.body.classList.toggle('compact', v !== 'watch');
+    $('chal').hidden = !(challenge && v === 'test');
+    const order = ['watch', 'test', 'result'], i = order.indexOf(v);
+    $('flow').hidden = v === 'report';
+    [...$('flow').children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'on' : ''; });
+    if (v === 'test') { const r = field.getBoundingClientRect(); if (r.bottom > innerHeight || r.top < 0) field.scrollIntoView({ block: 'end' }); else window.scrollTo(0, 0); }
+    else window.scrollTo(0, 0);
+  };
   const begin = () => {
-    $('result').hidden = true; $('restart').hidden = false;
+    view('test'); $('restart').hidden = false;
     const grid = []; for (const y of [0.12, 0.5, 0.88]) for (const x of [0.08, 0.5, 0.92]) grid.push([x, y]);
     const sz = []; SIZES.forEach(s => { for (let k = 0; k < 3; k++) sz.push(s); });
     st = { phase: 'acc', accQ: shuffle(grid), acc: [], sizeQ: shuffle(sz), size: [], times: [], stab: null, cur: null, shownAt: 0 };
@@ -464,12 +490,14 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
 
     last = `PICO 眼动追踪自测：${total} 分（${grade}）\n九点精度 ${Math.round(accS)}，误差 ${accErr.toFixed(1)}%；${bias}\n目标尺寸 ${Math.round(sizeS)}，` +
       bySize.map(b => `${b.z}px ${b.hits}/${b.n}`).join('，') + `\n注视稳定 ${st.stab}/5；捏合速度中位数 ${spd.toFixed(2)} 秒`;
-    $('result').hidden = false;
-    $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    view('result');
   };
 
+  $('goTest').addEventListener('click', () => view('test'));
+  $('back').addEventListener('click', () => view('watch'));
+  $('toWatch').addEventListener('click', () => view('watch'));
   $('restart').addEventListener('click', () => { if (glasses < 0) return; begin(); });
-  $('again').addEventListener('click', () => { field.scrollIntoView({ block: 'center' }); begin(); });
+  $('again').addEventListener('click', () => { view('test'); begin(); });
   $('shareBtn').addEventListener('click', async () => {
     const b = $('shareBtn');
     try { await navigator.clipboard.writeText(shareText); b.textContent = '已复制，去粘贴分享吧'; }
@@ -481,21 +509,22 @@ ul.tips{margin:8px 0 0;padding-left:1.2em}ul.tips li{margin:4px 0}
     $('rTotal').textContent = v.total; $('rTotal').style.color = colOf(v.total);
     $('rGrade').textContent = gradeOf(v.total); $('rGlass').textContent = '测试时：' + GL[v.g];
     $('rParts').innerHTML = partsHtml(v); $('rPromo').innerHTML = promoHtml(v.g, v.total);
-    $('report').scrollIntoView({ block: 'start' });
+    view('report');
   };
   const route = () => {
     const h = location.hash;
     if (h.startsWith('#r=')) { const v = dec(h.slice(3)); if (v) showReport(v); }
-    if (h.startsWith('#c=')) { const v = dec(h.slice(3)); if (v) { challenge = v;
-      const el = $('chal'); el.hidden = false; el.textContent = `有玩家测出 ${v.total} 分（${gradeOf(v.total)}），你能超过吗？往下滚动开始测试。`; } }
+    if (h === '#test') view('test');
+    if (h.startsWith('#c=')) { const v = dec(h.slice(3)); if (v) { challenge = v; view('test');
+      const el = $('chal'); el.hidden = false; el.textContent = `有玩家测出 ${v.total} 分（${gradeOf(v.total)}），你能超过吗？`; } }
   };
-  route(); addEventListener('hashchange', route);
+  view('watch'); route(); addEventListener('hashchange', route);
   $('codeForm').addEventListener('submit', e => {
     e.preventDefault(); const v = dec($('codeIn').value);
     if (!v) { $('codeErr').textContent = '报告码不对，请核对后再输入。'; return; }
     $('codeErr').textContent = ''; showReport(v);
   });
-  $('rTest').addEventListener('click', () => { $('report').hidden = true; field.scrollIntoView({ block: 'center' }); });
+  $('rTest').addEventListener('click', () => view('test'));
   $('copy').addEventListener('click', async () => {
     const b = $('copy');
     try { await navigator.clipboard.writeText(last); b.textContent = '已复制'; }
